@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LumaGrade AI — Engenharia Reversa para Adobe Lightroom</title>
+  <meta name="description" content="Envie qualquer foto e descubra todos os ajustes do Adobe Lightroom com IA (Básico, Curva de Tons, HSL, Color Grading, Detalhes, Efeitos e Preset .XMP)." />
+  <link rel="icon" type="image/jpeg" href="logo-icon.jpg" />
+  <link rel="apple-touch-icon" href="logo-icon.jpg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://heitorxmax.github.io/lumagrade-ai/" />
+  <meta property="og:title" content="LumaGrade AI — Engenharia Reversa para Adobe Lightroom" />
+  <meta property="og:description" content="Envie qualquer foto e a IA identifica toda a edição (Básico, Curva, HSL, Gradação de Cores) e gera o preset .XMP pronto para o Lightroom." />
+  <meta property="og:image" content="https://heitorxmax.github.io/lumagrade-ai/logo-banner.jpg" />
+  <meta property="og:image:width" content="720" />
+  <meta property="og:image:height" content="320" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LumaGrade AI — Engenharia Reversa para Adobe Lightroom" />
+  <meta name="twitter:description" content="Identifique toda a edição de qualquer foto com IA e baixe o preset .XMP pronto para o Lightroom." />
+  <meta name="twitter:image" content="https://heitorxmax.github.io/lumagrade-ai/logo-banner.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra Superior estilo Lightroom -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="logo-icon.jpg" alt="LumaGrade AI" class="brand-logo-icon" />
+      <div class="brand-text">
+        <h1>LumaGrade <span>AI</span></h1>
+        <p>Engenharia reversa de edição para Adobe Lightroom</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="model-picker" title="Modelo Gemini utilizado na análise">
+        <span>Modelo</span>
+        <select id="modelSelect">
+          <option value="gemini-4-neon" selected>Gemini 4 Neon (Recomendado)</option>
+          <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Mais rápido)</option>
+          <option value="gemini-4-carbon">Gemini 4 Carbon (Máxima profundidade)</option>
+        </select>
+      </label>
+
+      <button id="btnDemo" class="btn btn-ghost" type="button" title="Carregar um exemplo pronto para testar a interface">
+        Ver exemplo
+      </button>
+
+      <button id="btnHistory" class="btn btn-ghost" type="button">
+        Histórico <span id="historyCount" class="pill-count">0</span>
+      </button>
+
+      <button id="btnApiKey" class="btn btn-key" type="button">
+        <span class="status-dot" id="apiStatusDot"></span>
+        <span id="apiStatusLabel">Configurar API Key</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Workspace Principal -->
+  <main class="workspace">
+    <!-- Coluna Esquerda: Upload, Preview, Histograma e Controles de Análise -->
+    <section class="left-pane">
+      <div class="mode-bar">
+        <div class="segmented" role="tablist" aria-label="Modo de análise">
+          <button class="seg-btn active" id="modeSingle" type="button" data-mode="single">
+            Foto de Referência
+          </button>
+          <button class="seg-btn" id="modeCompare" type="button" data-mode="compare">
+            Comparar (Original + Referência)
+          </button>
+        </div>
+        <span class="paste-hint">Dica: você pode colar uma imagem com <kbd>Ctrl+V</kbd></span>
+      </div>
+
+      <!-- Área de Preview / Dropzone -->
+      <div class="upload-grid" id="uploadGrid">
+        <!-- Slot da Foto Original (visível apenas no modo Comparar) -->
+        <div class="drop-card hidden" id="originalCard">
+          <div class="drop-card-header">
+            <span class="slot-tag slot-orig">1. Sua foto original</span>
+            <button class="icon-btn hidden" id="clearOriginalBtn" type="button" title="Remover foto original">✕</button>
+          </div>
+          <div class="dropzone" id="originalDropzone" tabindex="0">
+            <input type="file" id="originalInput" accept="image/*" hidden />
+            <div class="dropzone-empty" id="originalEmpty">
+              <div class="drop-icon">📷</div>
+              <strong>Arraste sua foto original aqui</strong>
+              <p>Opcional: ajuda a IA a calcular os ajustes exatos partindo da sua foto</p>
+              <span class="btn-fake">Escolher arquivo</span>
+            </div>
+            <img id="originalPreview" class="preview-img hidden" alt="Prévia da foto original" />
+          </div>
+        </div>
+
+        <!-- Slot da Foto de Referência -->
+        <div class="drop-card" id="referenceCard">
+          <div class="drop-card-header">
+            <span class="slot-tag slot-ref" id="referenceSlotLabel">Foto editada (Referência)</span>
+            <span class="meta-dims" id="referenceDims"></span>
+            <button class="icon-btn hidden" id="clearReferenceBtn" type="button" title="Trocar foto">✕</button>
+          </div>
+          <div class="dropzone" id="referenceDropzone" tabindex="0">
+            <input type="file" id="referenceInput" accept="image/*" hidden />
+            <div class="dropzone-empty" id="referenceEmpty">
+              <div class="drop-icon">✨</div>
+              <strong>Arraste qualquer foto aqui ou clique para enviar</strong>
+              <p>JPG, PNG ou WEBP • A IA identifica cor, luz, curva, HSL, gradação e gera o preset .XMP</p>
+              <span class="btn-fake">Selecionar foto</span>
+            </div>
+            <img id="referencePreview" class="preview-img hidden" alt="Prévia da foto de referência" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Telemetria Local: Histograma + Paleta -->
+      <div class="telemetry-panel hidden" id="telemetryPanel">
+        <div class="telemetry-box">
+          <div class="box-title">
+            <span>Histograma RGB (Análise Real de Pixels)</span>
+            <span class="badge-matte hidden" id="matteBadge">Efeito Matte / Fade detectado</span>
+          </div>
+          <canvas id="histogramCanvas" width="460" height="96"></canvas>
+          <div class="metrics-row" id="metricsRow"></div>
+        </div>
+
+        <div class="telemetry-box palette-box">
+          <div class="box-title">
+            <span>Paleta Dominante</span>
+            <span class="sub-hint">Clique para copiar HEX</span>
+          </div>
+          <div class="palette-swatches" id="paletteSwatches"></div>
+        </div>
+      </div>
+
+      <!-- Objetivo opcional + Botão Analisar -->
+      <div class="analyze-bar">
+        <div class="goal-input-wrap">
+          <label for="userGoalInput">Observação opcional para a IA</label>
+          <input
+            type="text"
+            id="userGoalInput"
+            placeholder="Ex.: Quero aplicar esse visual em retratos ao ar livre mantendo pele natural..."
+          />
+        </div>
+        <button id="btnAnalyze" class="btn btn-primary btn-analyze" type="button" disabled>
+          <span class="btn-spinner hidden" id="analyzeSpinner"></span>
+          <span id="analyzeBtnText">Analisar edição para Lightroom</span>
+        </button>
+      </div>
+
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+    </section>
+
+    <!-- Coluna Direita: Painel Revelação (Lightroom) -->
+    <aside class="right-pane" id="rightPane">
+      <!-- Estado vazio -->
+      <div class="empty-develop" id="emptyDevelop">
+        <div class="empty-develop-card">
+          <img src="logo-banner.jpg" alt="LumaGrade AI" class="empty-brand-banner" />
+          <h2>Painel Revelação do Lightroom</h2>
+          <p>
+            Envie qualquer foto à esquerda e clique em <strong>Analisar edição</strong>.
+            Você vai receber todos os ajustes organizados exatamente como no Adobe Lightroom:
+          </p>
+          <ul class="feature-list">
+            <li><strong>Básico:</strong> Temperatura, Matiz, Exposição, Contraste, Realces, Sombras, Brancos, Pretos e Presença</li>
+            <li><strong>Curva de Tons:</strong> Gráfico visual dos pontos RGB e ajuste paramétrico</li>
+            <li><strong>Misturador de Cores (HSL):</strong> Matiz, Saturação e Luminância para todos os 8 canais</li>
+            <li><strong>Gradação de Cores:</strong> 3 rodas visuais (Sombras, Tons Médios e Realces)</li>
+            <li><strong>Detalhes, Efeitos e Calibração:</strong> Nitidez, Ruído, Vinheta, Granulado e Primários RGB</li>
+            <li><strong>Download .XMP:</strong> Baixe o preset pronto para importar direto no Lightroom Classic, CC ou Mobile</li>
+          </ul>
+          <button id="btnDemoEmpty" class="btn btn-secondary" type="button">
+            Explorar com um exemplo pronto
+          </button>
+        </div>
+      </div>
+
+      <!-- Estado de Carregamento -->
+      <div class="loading-develop hidden" id="loadingDevelop">
+        <div class="loader-ring"></div>
+        <h3>Analisando cor, luz e curvas...</h3>
+        <p id="loadingSubtext">Enviando imagem em alta resolução e telemetria de histograma para o Gemini 4.</p>
+      </div>
+
+      <!-- Resultado Completo -->
+      <div class="develop-results hidden" id="developResults">
+        <!-- Cabeçalho do Preset -->
+        <div class="preset-hero">
+          <div class="preset-hero-top">
+            <div>
+              <span class="eyebrow">RECEITA IDENTIFICADA</span>
+              <h2 id="presetName">—</h2>
+            </div>
+            <div class="confidence-pill" id="confidencePill" title="Confiança estimada da análise">
+              —%
+            </div>
+          </div>
+          <p class="preset-summary" id="presetSummary"></p>
+          <div class="preset-meta-chips">
+            <span class="meta-chip" id="lightingChip"></span>
+            <span class="meta-chip" id="profileChip"></span>
+          </div>
+
+          <div class="export-actions">
+            <button id="btnDownloadXmp" class="btn btn-primary" type="button">
+              ⬇ Baixar Preset .XMP
+            </button>
+            <button id="btnCopyText" class="btn btn-secondary" type="button">
+              📋 Copiar Receita
+            </button>
+            <label class="toggle-nonzero">
+              <input type="checkbox" id="onlyNonZeroToggle" />
+              <span>Só alterados (≠ 0)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Progresso do Checklist -->
+        <div class="apply-progress">
+          <span id="progressText">0 de 7 seções marcadas no Lightroom</span>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+
+        <!-- Seções estilo Lightroom -->
+        <div class="accordion-stack" id="accordionStack">
+          <!-- 1. Básico -->
+          <details class="lr-section" open data-section="basico">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Básico</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="basico" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secBasico"></div>
+          </details>
+
+          <!-- 2. Curva de Tons -->
+          <details class="lr-section" open data-section="curva">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Curva de Tons</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="curva" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secCurva"></div>
+          </details>
+
+          <!-- 3. Misturador de Cores (HSL) -->
+          <details class="lr-section" open data-section="hsl">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Misturador de Cores (HSL)</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="hsl" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body">
+              <div class="hsl-tabs" id="hslTabs">
+                <button class="hsl-tab active" data-hsl="matiz" type="button">Matiz</button>
+                <button class="hsl-tab" data-hsl="saturacao" type="button">Saturação</button>
+                <button class="hsl-tab" data-hsl="luminancia" type="button">Luminância</button>
+                <button class="hsl-tab" data-hsl="todos" type="button">Todos</button>
+              </div>
+              <div id="secHsl"></div>
+            </div>
+          </details>
+
+          <!-- 4. Gradação de Cores -->
+          <details class="lr-section" open data-section="gradacao">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Gradação de Cores (Color Grading)</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="gradacao" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secGradacao"></div>
+          </details>
+
+          <!-- 5. Detalhes -->
+          <details class="lr-section" data-section="detalhes">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Detalhes (Nitidez e Ruído)</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="detalhes" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secDetalhes"></div>
+          </details>
+
+          <!-- 6. Efeitos -->
+          <details class="lr-section" data-section="efeitos">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Efeitos (Vinheta e Granulado)</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="efeitos" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secEfeitos"></div>
+          </details>
+
+          <!-- 7. Calibração -->
+          <details class="lr-section" data-section="calibracao">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Calibração da Câmera</span>
+              <label class="done-check" onclick="event.stopPropagation()">
+                <input type="checkbox" class="section-done-cb" data-sec="calibracao" />
+                <span>Aplicado</span>
+              </label>
+            </summary>
+            <div class="lr-section-body" id="secCalibracao"></div>
+          </details>
+
+          <!-- Dicas e Máscaras -->
+          <details class="lr-section" open data-section="dicas">
+            <summary>
+              <span class="sec-title"><span class="chevron">▾</span> Máscaras e Dicas de Finalização</span>
+            </summary>
+            <div class="lr-section-body" id="secDicas"></div>
+          </details>
+        </div>
+
+        <!-- Como importar o XMP -->
+        <div class="xmp-help">
+          <strong>Como importar o arquivo .XMP no Lightroom:</strong>
+          <span>Lightroom Classic → Painel <em>Predefinições</em> → clique em <strong>+</strong> → <em>Importar Predefinições</em>. No Lightroom CC/Mobile: <em>Arquivo → Importar Perfis e Predefinições</em>.</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal: Configuração da Chave da Gemini API -->
+  <div class="modal-backdrop hidden" id="apiModal" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="apiModalTitle">Configurar chave da Gemini API</h3>
+        <button class="icon-btn" id="closeApiModal" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Sua chave fica salva <strong>apenas localmente no seu navegador</strong> e é enviada diretamente para a API oficial do Google Gemini (<code>v1/interactions</code>).
+        </p>
+        <label class="field-label" for="apiKeyInput">Chave da Gemini API</label>
+        <div class="input-row">
+          <input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
+          <button class="btn btn-ghost" id="toggleKeyVis" type="button">Mostrar</button>
+        </div>
+        <p class="modal-link">
+          Ainda não tem uma chave?
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+            Crie gratuitamente no Google AI Studio ↗
+          </a>
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="clearApiKeyBtn" type="button">Remover chave</button>
+        <button class="btn btn-primary" id="saveApiKeyBtn" type="button">Salvar chave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gaveta: Histórico de Análises -->
+  <div class="drawer-backdrop hidden" id="historyDrawer">
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <h3>Histórico de Análises</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-ghost btn-sm" id="clearHistoryBtn" type="button">Limpar tudo</button>
+          <button class="icon-btn" id="closeHistoryBtn" type="button" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Toast de notificação -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="schema.js"></script>
+  <script src="image-analysis.js"></script>
+  <script src="xmp-exporter.js"></script>
+  <script src="gemini-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
